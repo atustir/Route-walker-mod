@@ -94,7 +94,7 @@ inline void init(const std::filesystem::path& dir, const char* version) {
 
 namespace routewalker::guard {
 
-inline const char* const kNames[] = {"tickhook", "blockhook", "gmhook", "walk", "blocks", "inv"};
+inline const char* const kNames[] = {"tickhook", "blockhook", "gmhook", "walk", "blocks", "inv", "overlay"};
 
 struct Registry {
     std::mutex mutex;

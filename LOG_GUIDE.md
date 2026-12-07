@@ -1,4 +1,4 @@
-# Getting information from the game (Route Walker 1.1.0)
+# Getting information from the game (Route Walker 1.1.1)
 
 The mod writes everything it sees into one text file. Send that file back and the missing offsets can be filled in.
 
@@ -58,6 +58,7 @@ To turn the step back on, set `probe_retry=1` in `RouteWalker_config.txt` and re
 
 | Key | Default | Use |
 | --- | --- | --- |
+| `overlay` | 0 | 1 = draw the route overlay. Off by default because the launcher Mod Menu call crashed the game once. Turn on only after walking works. A crash right after `registering the overlay module` switches it off for the next start (`probe_retry=1` re-enables). |
 | `fov`, `width`, `height` | 70, 1920, 1080 | Overlay projection. Set to your in-game FOV and your screen size in pixels if the lines sit in the wrong place. |
 | `line_end_absolute` | 1 | Set to 0 if overlay lines look stretched or point at the wrong spot. |
 | `route_tick` | 1 | 0 = never run the route engine, only log. |

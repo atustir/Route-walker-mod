@@ -24,6 +24,7 @@ struct Values {
     bool hookBlocks = true;
     bool hookGameMode = true;
     bool useBlocks = true;
+    bool overlay = false;
     bool probe = true;
     bool probeRetry = false;
     bool probeInventory = true;
@@ -75,6 +76,8 @@ inline const char* defaultText() {
            "# 0 = do not hook the block reader / the destroy-block functions (needs a game restart)\n"
            "hook_blocks=1\n"
            "hook_gamemode=1\n"
+           "# 1 = draw the route overlay. It uses the launcher's Mod Menu API, which crashed the game once on launcher 1.7.2, so it is OFF by default\n"
+           "overlay=0\n"
            "# 0 = never call the block functions\n"
            "use_blocks=1\n"
            "# log game data to the diagnostic file (0 = off)\n"
@@ -122,6 +125,7 @@ inline Values parse(const std::string& text) {
         else if (key == "hook_blocks") v.hookBlocks = toBool(val);
         else if (key == "hook_gamemode") v.hookGameMode = toBool(val);
         else if (key == "use_blocks") v.useBlocks = toBool(val);
+        else if (key == "overlay") v.overlay = toBool(val);
         else if (key == "probe") v.probe = toBool(val);
         else if (key == "probe_retry") v.probeRetry = toBool(val);
         else if (key == "probe_inventory") v.probeInventory = toBool(val);
@@ -215,10 +219,10 @@ inline void reload() {
     hotValues.height.store(v.height);
     hotValues.lineAbs.store(v.lineEndAbsolute);
     diag::logf("config loaded from %s: fov=%.1f size=%.0fx%.0f lineAbs=%d routeTick=%d hookBlocks=%d hookGM=%d "
-               "useBlocks=%d probe=%d retry=%d inv=%d interval=%d maxLines=%d walkTest=%d/%d/%s",
+               "useBlocks=%d overlay=%d probe=%d retry=%d inv=%d interval=%d maxLines=%d walkTest=%d/%d/%s",
                from.c_str(), v.fov, static_cast<double>(v.width), static_cast<double>(v.height),
                v.lineEndAbsolute ? 1 : 0, v.routeTick ? 1 : 0, v.hookBlocks ? 1 : 0, v.hookGameMode ? 1 : 0,
-               v.useBlocks ? 1 : 0, v.probe ? 1 : 0, v.probeRetry ? 1 : 0, v.probeInventory ? 1 : 0,
+               v.useBlocks ? 1 : 0, v.overlay ? 1 : 0, v.probe ? 1 : 0, v.probeRetry ? 1 : 0, v.probeInventory ? 1 : 0,
                v.probeIntervalTicks, v.probeMaxLines, v.walkTestId, v.walkTestTicks, v.walkTestMode.c_str());
 }
 

@@ -22,6 +22,7 @@ bool gEnabled = false;
 bool gHadContent = false;
 int gContentLogs = 0;
 bool gNoCameraLogged = false;
+guard::Stage gGuard{"overlay", 120};
 
 pl::modmenu::DrawCommand toCommand(const overlay::Prim& p) {
     const bool absolute = config::hot().lineAbs.load();
@@ -54,6 +55,8 @@ void setOverlayCameraProvider(overlay::CameraProvider provider) {
 bool enableOverlay(const std::string& modId) {
     std::lock_guard<std::mutex> lock(gMutex);
     if (gEnabled) return true;
+    gGuard.rearm();
+    gGuard.start();
     const bool ok = pl::modmenu::ModuleBuilder(kModuleId, "Route Walker overlay")
                         .modId(modId)
                         .description("Route line, or numbered outlines on the position blocks.")
@@ -61,6 +64,7 @@ bool enableOverlay(const std::string& modId) {
                         .hideInHudEditor()
                         .registerModule();
     if (ok) pl::modmenu::setModuleEnabled(kModuleId, true);
+    else gGuard.finish();
     gEnabled = ok;
     gHadContent = false;
     return ok;
@@ -71,6 +75,7 @@ void disableOverlay() {
     if (!gEnabled) return;
     pl::modmenu::submitDrawCommands(kModuleId, {});
     pl::modmenu::unregisterModule(kModuleId);
+    gGuard.finish();
     gEnabled = false;
     gHadContent = false;
 }
@@ -78,6 +83,7 @@ void disableOverlay() {
 void tickOverlay() {
     std::lock_guard<std::mutex> lock(gMutex);
     if (!gEnabled) return;
+    gGuard.hit();
     overlay::Camera cam;
     overlay::CameraProvider provider = gProvider.load();
     if (!provider || !provider(cam)) {

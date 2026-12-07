@@ -14,7 +14,7 @@ namespace routewalker {
 
 namespace {
 
-constexpr const char* kVersion = "1.1.0";
+constexpr const char* kVersion = "1.1.1";
 
 void sleepSliced(std::atomic<bool>& stop, int ms) {
     for (int waited = 0; waited < ms && !stop; waited += 100) std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -45,8 +45,6 @@ bool RouteWalkerMod::enable() {
         scanned = true;
         guard::scan(config::get().probeRetry);
     }
-    if (enableOverlay(self_.getId())) diag::logf("overlay module registered");
-    else diag::logf("overlay module registration FAILED");
     setOverlayCameraProvider(&overlayCamera);
     setGameEnabled(true);
     worker_ = std::thread([this] { bindLoop(); });
@@ -88,6 +86,25 @@ void RouteWalkerMod::cameraLoop() {
         sleepSliced(stop_, 500);
     }
     if (!stop_ && !(cameraDone && gameDone)) diag::logf("hook setup did not finish in 2 minutes (camera=%d game=%d)", cameraDone ? 1 : 0, gameDone ? 1 : 0);
+    bool registered = false;
+    bool offLogged = false;
+    while (!stop_) {
+        const bool want = config::get().overlay && !guard::tripped("overlay");
+        if (want && !registered && overlayCameraActive()) {
+            diag::logf("registering the overlay module (if the game closes right after this line, the crash guard switches the overlay off for the next start)");
+            registered = enableOverlay(self_.getId());
+            if (registered) diag::logf("overlay module registered");
+            else diag::logf("overlay module registration FAILED");
+        } else if (!want && registered) {
+            disableOverlay();
+            registered = false;
+            diag::logf("overlay module removed");
+        } else if (!want && !offLogged) {
+            offLogged = true;
+            diag::logf("overlay is off (config overlay=0 or crash guard)");
+        }
+        sleepSliced(stop_, 500);
+    }
 }
 
 void RouteWalkerMod::configLoop() {

@@ -1,4 +1,4 @@
-# Route Walker 1.1.0
+# Route Walker 1.1.1
 
 Levi Launcher mod for Minecraft Bedrock 1.26.66.1 (Android, arm64). Walks the player between positions you set in a WindUIBE window and draws the route as an overlay.
 
@@ -9,7 +9,7 @@ Needs the WindUI levipack (https://github.com/RealBatu20/WindUIBE) installed and
 - UI: Route, Control and About tabs (WindUIBE).
 - Walking between positions (hooks NormalTick, writes the MoveInput component and the player's yaw).
 - Ground, hole and lava checks through the block reader (GetBlock and IsSolidBlockingBlock hooks).
-- Route overlay: line between positions, or numbered block outlines.
+- Route overlay: line between positions, or numbered block outlines. OFF by default (`overlay=1` in the config). Registering it through the launcher Mod Menu API crashed the game on launcher 1.7.2 in v1.1.0, so it is now deferred until a world is rendering and protected by the crash guard.
 - Diagnostic log and config file for finding the missing game offsets.
 
 ## Not in this build

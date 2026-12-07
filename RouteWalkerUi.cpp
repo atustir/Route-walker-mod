@@ -113,7 +113,7 @@ void RouteWalkerUi::build() {
     buildRouteTab();
     buildControlTab();
     buildAboutTab();
-    window_.Tag(WindUI::ElementConfig{}.Title("v1.1.0"));
+    window_.Tag(WindUI::ElementConfig{}.Title("v1.1.1"));
 }
 
 void RouteWalkerUi::buildRouteTab() {
@@ -241,7 +241,7 @@ void RouteWalkerUi::buildControlTab() {
 void RouteWalkerUi::buildAboutTab() {
     auto tab = window_.Tab(WindUI::TabConfig{}.Title("About").Icon("bird").ShowTabTitle(true));
     tab.Paragraph(WindUI::ElementConfig{}.Title("Route Walker")
-        .Desc("v1.1.0: walking between positions plus a diagnostic log. Auto mine and bridging are not in this build yet (turn them off in the Control tab). "
+        .Desc("v1.1.1: walking between positions plus a diagnostic log. Auto mine and bridging are not in this build yet (turn them off in the Control tab). "
               "Log: Download/RouteWalker_diagnostic.txt. Settings: Download/RouteWalker_config.txt. Needs the WindUI levipack installed and enabled."));
 }
 

@@ -169,6 +169,7 @@ void setupCameraDetour(void* camera, void* context, float extra) {
 
 bool overlayCameraReady() { return gInstalled.load(); }
 bool overlayCameraFailed() { return gFailed.load(); }
+bool overlayCameraActive() { return gCalls.load() > 0; }
 
 bool overlayCamera(overlay::Camera& out) {
     std::lock_guard<std::mutex> lock(gMutex);
