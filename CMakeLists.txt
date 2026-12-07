@@ -1,136 +1,165 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(route_walker LANGUAGES CXX)
+project(antimony LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-set(MOD_ID "route_walker" CACHE STRING "LeviLauncher mod package directory name")
-set(MOD_NAME "Route Walker" CACHE STRING "LeviLauncher mod display name")
+set(MOD_ID "antimony" CACHE STRING "LeviLauncher mod package directory name")
+set(MOD_NAME "Antimony" CACHE STRING "LeviLauncher mod display name")
 set(MOD_AUTHOR "YourName" CACHE STRING "LeviLauncher mod author")
-set(MOD_VERSION "1.1.1" CACHE STRING "LeviLauncher mod version")
-set(MOD_LIBRARY_NAME "RouteWalker" CACHE STRING "Native library name without lib prefix or .so suffix")
+set(MOD_VERSION "1.1.2" CACHE STRING "LeviLauncher mod version")
+set(MOD_LIBRARY_NAME "Antimony" CACHE STRING "Native library name without lib prefix or .so suffix")
 set(MOD_MINECRAFT_VERSIONS "[\"1.26.*\"]" CACHE STRING "Raw JSON array for manifest minecraft_versions")
-set(MOD_ICON "" CACHE STRING "Optional package-relative icon path, such as icon.png")
+set(MOD_ICON "icon.png" CACHE STRING "Optional package-relative icon path, such as icon.png")
 
 if(NOT ANDROID)
-message(FATAL_ERROR "Route Walker only builds with the Android NDK toolchain (see .github/workflows/build.yml)")
+  message(FATAL_ERROR "Antimony only builds with the Android NDK toolchain (see .github/workflows/build.yml)")
 endif()
 
 set(MOD_SOURCES
-main.cpp
-RouteWalkerMod.cpp
-RouteWalkerUi.cpp
-RouteOverlayHud.cpp
-RouteOverlayCamera.cpp
-WindUIShim.cpp
-RouteGame.cpp
-RouteEngine.cpp
-RouteDriver.cpp
-RouteUiReporter.cpp
-RouteAssist.cpp
+  main.cpp
+  RouteWalkerMod.cpp
+  RouteWalkerUi.cpp
+  RouteOverlayHud.cpp
+  RouteOverlayCamera.cpp
+  RouteGame.cpp
+  RouteEngine.cpp
+  RouteDriver.cpp
+  RouteUiReporter.cpp
+  RouteAssist.cpp
 )
 
 include(FetchContent)
 
 FetchContent_Declare(
-preloader_android
-GIT_REPOSITORY https://github.com/LiteLDev/preloader-android.git
-GIT_TAG 0.2.3
-SOURCE_SUBDIR cmake/preloader-sdk
+  preloader_android
+  GIT_REPOSITORY https://github.com/LiteLDev/preloader-android.git
+  GIT_TAG 0.2.3
+  SOURCE_SUBDIR cmake/preloader-sdk
 )
 FetchContent_Declare(
-nlohmann_json
-GIT_REPOSITORY https://github.com/nlohmann/json.git
-GIT_TAG v3.11.3
+  nlohmann_json
+  GIT_REPOSITORY https://github.com/nlohmann/json.git
+  GIT_TAG v3.11.3
 )
 FetchContent_Declare(
-boost_pfr
-GIT_REPOSITORY https://github.com/boostorg/pfr.git
-GIT_TAG boost-1.88.0
+  boost_pfr
+  GIT_REPOSITORY https://github.com/boostorg/pfr.git
+  GIT_TAG boost-1.88.0
 )
 FetchContent_Declare(
-magic_enum
-GIT_REPOSITORY https://github.com/Neargye/magic_enum.git
-GIT_TAG v0.9.7
+  magic_enum
+  GIT_REPOSITORY https://github.com/Neargye/magic_enum.git
+  GIT_TAG v0.9.7
 )
 FetchContent_Declare(
-fmt
-GIT_REPOSITORY https://github.com/fmtlib/fmt.git
-GIT_TAG 11.2.0
+  fmt
+  GIT_REPOSITORY https://github.com/fmtlib/fmt.git
+  GIT_TAG 11.2.0
+)
+FetchContent_Declare(
+  windui_be
+  GIT_REPOSITORY https://github.com/RealBatu20/WindUIBE.git
+  GIT_TAG 2737c683506d5924321f51e88ca42cf210623ac8
 )
 set(FMT_DOC OFF CACHE BOOL "Disable fmt docs" FORCE)
 set(FMT_TEST OFF CACHE BOOL "Disable fmt tests" FORCE)
 set(FMT_INSTALL OFF CACHE BOOL "Disable fmt install rules" FORCE)
-FetchContent_MakeAvailable(preloader_android nlohmann_json boost_pfr magic_enum fmt)
+FetchContent_MakeAvailable(preloader_android nlohmann_json boost_pfr magic_enum fmt windui_be)
 
 FetchContent_GetProperties(preloader_android)
 set(LEVI_PRELOADER_INCLUDE_DIR "${preloader_android_SOURCE_DIR}/include")
 
+find_program(WINDUI_PYTHON NAMES python3 python REQUIRED)
+execute_process(
+  COMMAND "${WINDUI_PYTHON}" tools/make_bridge_dex.py build/bridge.dex
+  WORKING_DIRECTORY "${windui_be_SOURCE_DIR}"
+  RESULT_VARIABLE WINDUI_DEX_RESULT
+)
+if(NOT WINDUI_DEX_RESULT EQUAL 0)
+  message(FATAL_ERROR "WindUIBE bridge.dex generation failed: ${WINDUI_DEX_RESULT}")
+endif()
+execute_process(
+  COMMAND "${WINDUI_PYTHON}" tools/embed.py
+  WORKING_DIRECTORY "${windui_be_SOURCE_DIR}"
+  RESULT_VARIABLE WINDUI_EMBED_RESULT
+)
+if(NOT WINDUI_EMBED_RESULT EQUAL 0)
+  message(FATAL_ERROR "WindUIBE embedded.hpp generation failed: ${WINDUI_EMBED_RESULT}")
+endif()
+
+set(WINDUI_LOADER_SOURCE "${windui_be_SOURCE_DIR}/src/loader.cpp")
+set_source_files_properties("${WINDUI_LOADER_SOURCE}" PROPERTIES
+  COMPILE_DEFINITIONS "PLMod_Load=WindUIBE_Load;PLMod_Enable=WindUIBE_Enable;PLMod_Disable=WindUIBE_Disable;PLMod_Unload=WindUIBE_Unload"
+  COMPILE_OPTIONS "-fno-exceptions;-fno-rtti"
+)
+
 if(NOT CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a" AND
-NOT CMAKE_ANDROID_ARCH_ABI STREQUAL "armeabi-v7a")
-message(FATAL_ERROR "Unsupported Android ABI: ${CMAKE_ANDROID_ARCH_ABI}")
+   NOT CMAKE_ANDROID_ARCH_ABI STREQUAL "armeabi-v7a")
+  message(FATAL_ERROR "Unsupported Android ABI: ${CMAKE_ANDROID_ARCH_ABI}")
 endif()
 
 option(LEVI_LINK_PRELOADER
-"Build and link the preloader target instead of leaving SDK symbols for runtime lookup"
-ON)
+  "Build and link the preloader target instead of leaving SDK symbols for runtime lookup"
+  ON)
 
 if(LEVI_LINK_PRELOADER AND NOT TARGET preloader)
-add_subdirectory("${preloader_android_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/_preloader_android")
+  add_subdirectory("${preloader_android_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/_preloader_android")
 endif()
 
-add_library(${MOD_LIBRARY_NAME} SHARED ${MOD_SOURCES})
+add_library(${MOD_LIBRARY_NAME} SHARED ${MOD_SOURCES} "${WINDUI_LOADER_SOURCE}")
 
 set_target_properties(${MOD_LIBRARY_NAME} PROPERTIES
-OUTPUT_NAME "${MOD_LIBRARY_NAME}"
+  OUTPUT_NAME "${MOD_LIBRARY_NAME}"
 )
 
 target_include_directories(${MOD_LIBRARY_NAME}
-PRIVATE
-"${CMAKE_CURRENT_SOURCE_DIR}"
-"${LEVI_PRELOADER_INCLUDE_DIR}"
+  PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${LEVI_PRELOADER_INCLUDE_DIR}"
+    "${windui_be_SOURCE_DIR}/build"
 )
 
 target_compile_options(${MOD_LIBRARY_NAME}
-PRIVATE
-$<$<COMPILE_LANG_AND_ID:CXX,Clang,GNU>:-fvisibility=hidden -fvisibility-inlines-hidden>
+  PRIVATE
+    $<$<COMPILE_LANG_AND_ID:CXX,Clang,GNU>:-fvisibility=hidden -fvisibility-inlines-hidden>
 )
 
 target_link_options(${MOD_LIBRARY_NAME}
-PRIVATE
-"-Wl,-z,max-page-size=16384"
+  PRIVATE
+    "-Wl,-z,max-page-size=16384"
 )
 
 find_library(log-lib log REQUIRED)
 target_link_libraries(${MOD_LIBRARY_NAME} PRIVATE
-${log-lib}
-fmt::fmt
+  ${log-lib}
+  fmt::fmt
 )
 
 if(TARGET preloader)
-target_link_libraries(${MOD_LIBRARY_NAME} PRIVATE preloader)
+  target_link_libraries(${MOD_LIBRARY_NAME} PRIVATE preloader)
 else()
-target_link_options(${MOD_LIBRARY_NAME} PRIVATE
-"-Wl,--unresolved-symbols=ignore-all")
+  target_link_options(${MOD_LIBRARY_NAME} PRIVATE
+    "-Wl,--unresolved-symbols=ignore-all")
 endif()
 
 if(NOT CMAKE_STRIP)
-message(FATAL_ERROR "CMAKE_STRIP is required to strip the generated library.")
+  message(FATAL_ERROR "CMAKE_STRIP is required to strip the generated library.")
 endif()
 
 add_custom_command(TARGET ${MOD_LIBRARY_NAME} POST_BUILD
-COMMAND "${CMAKE_STRIP}" --strip-unneeded "$<TARGET_FILE:${MOD_LIBRARY_NAME}>"
-COMMENT "Stripping symbols from $<TARGET_FILE_NAME:${MOD_LIBRARY_NAME}>"
-VERBATIM
+  COMMAND "${CMAKE_STRIP}" --strip-unneeded "$<TARGET_FILE:${MOD_LIBRARY_NAME}>"
+  COMMENT "Stripping symbols from $<TARGET_FILE_NAME:${MOD_LIBRARY_NAME}>"
+  VERBATIM
 )
 
 configure_file(
-"${CMAKE_CURRENT_SOURCE_DIR}/manifest.json.in"
-"${CMAKE_CURRENT_BINARY_DIR}/manifest.json"
-@ONLY
+  "${CMAKE_CURRENT_SOURCE_DIR}/manifest.json.in"
+  "${CMAKE_CURRENT_BINARY_DIR}/manifest.json"
+  @ONLY
 )
 
 set(LEVI_PACKAGE_ROOT "${CMAKE_CURRENT_BINARY_DIR}/package")
@@ -139,26 +168,26 @@ set(LEVI_PACKAGE_FILE "${CMAKE_CURRENT_BINARY_DIR}/${MOD_ID}-${MOD_VERSION}-${CM
 set(LEVI_PACKAGE_ICON_COMMAND)
 
 if(NOT MOD_ICON STREQUAL "")
-if(IS_ABSOLUTE "${MOD_ICON}")
-message(FATAL_ERROR "MOD_ICON must be a package-relative path")
-endif()
-set(MOD_ICON_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/${MOD_ICON}")
-if(NOT EXISTS "${MOD_ICON_SOURCE}")
-message(FATAL_ERROR "MOD_ICON does not exist: ${MOD_ICON_SOURCE}")
-endif()
-list(APPEND LEVI_PACKAGE_ICON_COMMAND
-COMMAND "${CMAKE_COMMAND}" -E copy "${MOD_ICON_SOURCE}" "${LEVI_PACKAGE_MOD_DIR}/${MOD_ICON}")
+  if(IS_ABSOLUTE "${MOD_ICON}")
+    message(FATAL_ERROR "MOD_ICON must be a package-relative path")
+  endif()
+  set(MOD_ICON_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/${MOD_ICON}")
+  if(NOT EXISTS "${MOD_ICON_SOURCE}")
+    message(FATAL_ERROR "MOD_ICON does not exist: ${MOD_ICON_SOURCE}")
+  endif()
+  list(APPEND LEVI_PACKAGE_ICON_COMMAND
+    COMMAND "${CMAKE_COMMAND}" -E copy "${MOD_ICON_SOURCE}" "${LEVI_PACKAGE_MOD_DIR}/${MOD_ICON}")
 endif()
 
 add_custom_target(levi_package
-COMMAND "${CMAKE_COMMAND}" -E rm -rf "${LEVI_PACKAGE_ROOT}"
-COMMAND "${CMAKE_COMMAND}" -E make_directory "${LEVI_PACKAGE_MOD_DIR}"
-COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:${MOD_LIBRARY_NAME}>" "${LEVI_PACKAGE_MOD_DIR}/lib${MOD_LIBRARY_NAME}.so"
-COMMAND "${CMAKE_COMMAND}" -E copy "${CMAKE_CURRENT_BINARY_DIR}/manifest.json" "${LEVI_PACKAGE_MOD_DIR}/manifest.json"
-${LEVI_PACKAGE_ICON_COMMAND}
-COMMAND "${CMAKE_COMMAND}" -E chdir "${LEVI_PACKAGE_ROOT}" "${CMAKE_COMMAND}" -E tar "cf" "${LEVI_PACKAGE_FILE}" --format=zip "${MOD_ID}"
-WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
-DEPENDS ${MOD_LIBRARY_NAME}
-COMMENT "Packaging ${MOD_ID} for LeviLauncher"
-VERBATIM
+  COMMAND "${CMAKE_COMMAND}" -E rm -rf "${LEVI_PACKAGE_ROOT}"
+  COMMAND "${CMAKE_COMMAND}" -E make_directory "${LEVI_PACKAGE_MOD_DIR}"
+  COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:${MOD_LIBRARY_NAME}>" "${LEVI_PACKAGE_MOD_DIR}/lib${MOD_LIBRARY_NAME}.so"
+  COMMAND "${CMAKE_COMMAND}" -E copy "${CMAKE_CURRENT_BINARY_DIR}/manifest.json" "${LEVI_PACKAGE_MOD_DIR}/manifest.json"
+  ${LEVI_PACKAGE_ICON_COMMAND}
+  COMMAND "${CMAKE_COMMAND}" -E chdir "${LEVI_PACKAGE_ROOT}" "${CMAKE_COMMAND}" -E tar "cf" "${LEVI_PACKAGE_FILE}" --format=zip "${MOD_ID}"
+  WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+  DEPENDS ${MOD_LIBRARY_NAME}
+  COMMENT "Packaging ${MOD_ID} for LeviLauncher"
+  VERBATIM
 )
